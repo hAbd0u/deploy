@@ -1,0 +1,45 @@
+# Modular Remote Deployment & Incremental File Synchronization Configuration
+
+server:
+  host: "${DEPLOY_HOST:-your-vps-ip}"
+  port: 22
+  username: "${DEPLOY_USER:-deploy}"
+  connect_timeout: 15
+  strict_host_key_checking: true
+  # Optional custom known_hosts path:
+  # known_hosts_file: "~/.ssh/known_hosts"
+  authentication:
+    method: "ssh-key"  # Options: ssh-key, agent, password
+    private_key: "~/.ssh/id_ed25519"
+    # Never write plaintext passwords or passphrases here!
+    # Set DEPLOY_SSH_PASSPHRASE or DEPLOY_SSH_PASSWORD in your environment.
+    passphrase_env: "DEPLOY_SSH_PASSPHRASE"
+    password_env: "DEPLOY_SSH_PASSWORD"
+
+# Exclusions applied across all projects (in addition to built-in git/cache/env defaults)
+global_exclusions:
+  - "*.tmp"
+  - "*.swp"
+  - ".idea/"
+  - ".vscode/"
+
+projects:
+  - name: "web-app"
+    source: "C:/projects/my workspace/web-app"
+    destination: "/opt/apps/web-app"
+    production_env: ".env-production"
+    backup_env: true
+    exclusions:
+      - "graphify-out/"
+      - "research/"
+
+  - name: "api-service"
+    source: "C:/projects/my workspace/api-service"
+    destination: "/opt/apps/api-service"
+    production_env: ".env-production"
+    backup_env: true
+    exclusions:
+      - "graphify-out/"
+      - "data/"
+      - "research/"
+
