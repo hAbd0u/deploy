@@ -80,6 +80,7 @@ class ServerConfig(BaseModel):
     connect_timeout: int = Field(default=15, ge=1, le=300)
     strict_host_key_checking: bool = True
     known_hosts_file: Optional[str] = None
+    use_tunnel: bool = True
     authentication: AuthenticationConfig = Field(default_factory=AuthenticationConfig)
 
     @field_validator("host", "username")

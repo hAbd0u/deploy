@@ -5,7 +5,7 @@ from pathlib import Path
 import uuid
 from typing import Optional, Tuple
 from deploy.config import ProjectConfig
-from deploy.ssh_client import SSHClient, SSHConnectionError
+from deploy.ssh_client import SSHClient, SSHConnectionError, run_with_ssh_retry
 
 
 class EnvManagerError(Exception):
@@ -74,15 +74,21 @@ class EnvironmentManager:
 
         # Write directly to remote temp file over SSH stdin
         opts = self.ssh.get_ssh_options()
-        target = f"{self.ssh.config.username}@{self.ssh.config.host}"
+        ssh_exe = (
+            self.ssh.get_ssh_executable()
+            if callable(getattr(self.ssh, "get_ssh_executable", None))
+            and isinstance(self.ssh.get_ssh_executable(), str)
+            else "ssh"
+        )
+        effective_host = self.ssh.effective_host if isinstance(getattr(self.ssh, "effective_host", None), str) else self.ssh.config.host
+        target = f"{self.ssh.config.username}@{effective_host}"
         # Remote command writes stdin to temp file
         remote_write_cmd = f"cat > '{remote_temp}'"
 
-        import subprocess
-        full_cmd = ["ssh"] + opts + [target, remote_write_cmd]
+        full_cmd = [ssh_exe] + opts + [target, remote_write_cmd]
 
         try:
-            proc = subprocess.run(
+            proc = run_with_ssh_retry(
                 full_cmd,
                 input=content,
                 capture_output=True,

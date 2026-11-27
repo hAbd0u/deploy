@@ -48,24 +48,32 @@ def check_cmd(ctx: click.Context):
     server = engine.config.server
 
     click.echo(f"Validating SSH connectivity to {server.username}@{server.host}:{server.port}...")
-    success, msg = engine.ssh.test_connection()
-    if not success:
-        click.secho(f"FAILED: {msg}", fg="red", bold=True)
-        sys.exit(1)
-
-    click.secho(f"SUCCESS: {msg}", fg="green", bold=True)
-
-    # Check destinations
-    click.echo("\nVerifying remote project destinations:")
-    for project in engine.config.projects:
-        try:
-            engine.ssh.ensure_remote_directory(project.destination)
-            click.echo(f"  [{project.name}] Directory ready: {project.destination}")
-        except Exception as exc:
-            click.secho(f"  [{project.name}] Failed: {exc}", fg="red")
+    try:
+        if getattr(server, "use_tunnel", False):
+            engine.ssh.start_tunnel()
+        success, msg = engine.ssh.test_connection()
+        if not success:
+            click.secho(f"FAILED: {msg}", fg="red", bold=True)
             sys.exit(1)
 
-    click.secho("\nAll pre-flight checks passed successfully.", fg="green")
+        click.secho(f"SUCCESS: {msg}", fg="green", bold=True)
+
+        # Check destinations
+        click.echo("\nVerifying remote project destinations:")
+        for project in engine.config.projects:
+            try:
+                engine.ssh.ensure_remote_directory(project.destination)
+                click.echo(f"  [{project.name}] Directory ready: {project.destination}")
+            except Exception as exc:
+                click.secho(f"  [{project.name}] Failed: {exc}", fg="red")
+                sys.exit(1)
+
+        click.secho("\nAll pre-flight checks passed successfully.", fg="green")
+    except Exception as exc:
+        click.secho(f"FAILED: {exc}", fg="red", bold=True)
+        sys.exit(1)
+    finally:
+        engine.ssh.close_tunnel()
 
 
 @cli.command("list")
@@ -168,25 +176,33 @@ def sync_cmd(ctx: click.Context, project_name: Optional[str], all_projects: bool
             click.echo("Aborted.")
             sys.exit(0)
 
-    for project in targets:
-        click.secho(f"\n>>> Synchronizing Project: {project.name} <<<", bold=True, fg="cyan")
+    try:
+        if getattr(engine.config.server, "use_tunnel", False):
+            engine.ssh.start_tunnel()
+        for project in targets:
+            click.secho(f"\n>>> Synchronizing Project: {project.name} <<<", bold=True, fg="cyan")
 
-        def on_progress(msg: str):
-            click.echo(f"  -> {msg}")
+            def on_progress(msg: str):
+                click.echo(f"  -> {msg}")
 
-        try:
-            result = engine.sync_project(project, progress_callback=on_progress, delete_remote=delete_remote)
-            click.secho(
-                f"Completed in {result['duration_seconds']}s. "
-                f"Files processed: {result['synced_files_count']}.",
-                fg="green",
-                bold=True,
-            )
-            if result.get("env_result"):
-                click.echo(f"  -> {result['env_result']}")
-        except Exception as exc:
-            click.secho(f"Synchronization failed for {project.name}: {exc}", fg="red", bold=True)
-            sys.exit(1)
+            try:
+                result = engine.sync_project(project, progress_callback=on_progress, delete_remote=delete_remote)
+                click.secho(
+                    f"Completed in {result['duration_seconds']}s. "
+                    f"Files processed: {result['synced_files_count']}.",
+                    fg="green",
+                    bold=True,
+                )
+                if result.get("env_result"):
+                    click.echo(f"  -> {result['env_result']}")
+            except Exception as exc:
+                click.secho(f"Synchronization failed for {project.name}: {exc}", fg="red", bold=True)
+                sys.exit(1)
+    except Exception as exc:
+        click.secho(f"Synchronization setup failed: {exc}", fg="red", bold=True)
+        sys.exit(1)
+    finally:
+        engine.ssh.close_tunnel()
 
 
 @cli.command("status")
@@ -249,10 +265,14 @@ def verify_cmd(ctx: click.Context, project_name: str):
 
     click.echo(f"Verifying remote checksums for project '{project_name}'...")
     try:
+        if getattr(engine.config.server, "use_tunnel", False):
+            engine.ssh.start_tunnel()
         report = engine.verify_project(project)
     except Exception as exc:
         click.secho(f"Verification check failed: {exc}", fg="red")
         sys.exit(1)
+    finally:
+        engine.ssh.close_tunnel()
 
     click.echo(f"Total Files Checked: {report['total_checked']}")
     click.echo(f"Verified Matching:   {report['verified_count']}")

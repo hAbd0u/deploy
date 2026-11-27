@@ -11,7 +11,7 @@ from deploy.config import DeploymentConfig, ProjectConfig
 from deploy.env_manager import EnvironmentManager
 from deploy.filter import FileFilter
 from deploy.manifest import DeploymentManifest, LocalLock
-from deploy.ssh_client import SSHClient, SSHConnectionError
+from deploy.ssh_client import SSHClient, SSHConnectionError, run_with_ssh_retry
 from deploy.utils import format_bytes, sha256_file, to_posix_path
 
 
@@ -133,7 +133,11 @@ class SyncEngine:
                 posix_source += "/"
 
             remote_user = self.config.server.username
-            remote_host = self.config.server.host
+            remote_host = (
+                self.ssh.effective_host
+                if isinstance(getattr(self.ssh, "effective_host", None), str)
+                else self.config.server.host
+            )
             remote_dest = project.destination.rstrip("/") + "/"
             target_dest = f"{remote_user}@{remote_host}:{remote_dest}"
 
@@ -158,7 +162,7 @@ class SyncEngine:
 
             start_time = time.time()
             try:
-                proc = subprocess.run(
+                proc = run_with_ssh_retry(
                     rsync_cmd,
                     capture_output=True,
                     text=True,
