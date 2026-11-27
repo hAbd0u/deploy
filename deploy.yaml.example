@@ -6,6 +6,7 @@ server:
   username: "${DEPLOY_USER:-deploy}"
   connect_timeout: 15
   strict_host_key_checking: true
+  use_tunnel: true
   # Optional custom known_hosts path:
   # known_hosts_file: "~/.ssh/known_hosts"
   authentication:

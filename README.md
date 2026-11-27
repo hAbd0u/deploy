@@ -12,6 +12,8 @@ It synchronizes project source code incrementally using **rsync over SSH**, main
 - **Incremental & Checksum-Based**: Uses `rsync -avz --checksum --partial` to transfer only modified or new bytes. Repeated syncs are fully idempotent.
 - **Deployment State & Manifest**: Tracks file hashes and deployment states across runs (`.deploy/state/<project>.json`).
 - **Resilient Interruption Recovery**: Safely resumes partially interrupted uploads without re-uploading completed files.
+- **Persistent SSH Tunnel Reuse**: Opens a single local port-forward tunnel (`ssh -N -L`) per command (`check`, `sync`, `verify`) when `use_tunnel: true` (default), routing all SSH and `rsync` operations over one external TCP connection while preserving `StrictHostKeyChecking` via `HostKeyAlias`.
+- **Transient Error Retries & Windows Compatibility**: Automatically retries transient SSH/`rsync` network errors with exponential backoff (`2s`, `4s`) and prefers Git's `ssh.exe` alongside `rsync.exe` on Windows to avoid MSYS2/OpenSSH ACL mismatches.
 - **Safe Environment Mapping**: Automatically copies local `.env-production` to remote `.env`, creates timestamped backups of existing `.env` files, and applies `chmod 0600`. Local `.env` and `.env.local` files are strictly excluded from upload.
 - **Non-Destructive by Default**: Never deletes remote files unless explicitly requested via `--delete` with user confirmation.
 - **Strict Host Key & Credential Safety**: Never disables SSH host key checking; credentials are only loaded via environment variables or SSH agent.
@@ -55,6 +57,8 @@ server:
   username: "${DEPLOY_USER:-deploy}"
   connect_timeout: 15
   strict_host_key_checking: true
+  use_tunnel: true
+  # known_hosts_file: "~/.ssh/known_hosts"
   authentication:
     method: "ssh-key"  # Options: ssh-key, agent, password
     private_key: "~/.ssh/id_ed25519"
@@ -108,6 +112,11 @@ projects:
 
 You can run commands using `deploy`, `python -m deploy`, or the provided launchers (`.\deploy.ps1` for PowerShell or `./deploy.sh` for Bash).
 
+Global options:
+- `--config, -c PATH`: Path to deployment YAML configuration file (default: `deploy.yaml`).
+- `--version`: Show the CLI version and exit.
+- `-h, --help`: Show command help.
+
 ### 1. Pre-Flight Connectivity Check
 Validates SSH connection, authentication, and ensures remote project directories exist (`mkdir -p`):
 ```powershell
@@ -141,6 +150,9 @@ Uploads new or modified files over rsync with checksum verification:
 
 # Sync with remote deletion (removes obsolete remote files with confirmation)
 .\deploy.ps1 sync web-app --delete
+
+# Non-interactive confirmation with --delete
+.\deploy.ps1 sync web-app --delete -y
 ```
 
 ### 5. Deployment State & History
@@ -172,7 +184,10 @@ The tool automatically applies default exclusions across all projects:
 - Python caches & venvs: `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.venv/`, `venv/`
 - Test suites & coverage: `test/`, `tests/`, `__tests__/`, `coverage/`
 - Logs & OS files: `*.log`, `.DS_Store`, `Thumbs.db`
+- Editor / IDE files: `.idea/`, `.vscode/`
 - Local development secrets: `.env`, `.env.local`, `.env.development`
+
+Projects can also define per-project `exclusions` and `inclusions` in `deploy.yaml`.
 
 Always included:
 - `Dockerfile` and `Dockerfile.*`
@@ -223,7 +238,7 @@ docker compose logs -f --tail=100
 
 ## Running Automated Tests
 
-Run the full pytest test suite (31 tests covering config, filters, ssh, manifest, sync, env, and CLI):
+Run the full pytest test suite (36 tests covering config, filters, ssh, manifest, sync, env, and CLI):
 
 ```powershell
 python -m pytest tests/ -v
