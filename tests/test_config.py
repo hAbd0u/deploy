@@ -77,3 +77,20 @@ projects:
     assert loaded.server.host == "vps.example.com"
     assert loaded.server.username == "ubuntu"
 
+
+def test_env_targets_default_and_validation():
+    default_proj = ProjectConfig(name="app", source="./app", destination="/opt/app")
+    assert default_proj.env_targets == [".env"]
+
+    multi_proj = ProjectConfig(
+        name="app",
+        source="./app",
+        destination="/opt/app",
+        env_targets=["./.env", "frontend\\.env", ".env"],
+    )
+    assert multi_proj.env_targets == [".env", "frontend/.env"]
+
+    for bad in ([], ["/etc/passwd"], ["../.env"], [""]):
+        with pytest.raises(ValidationError):
+            ProjectConfig(name="app", source="./app", destination="/opt/app", env_targets=bad)
+

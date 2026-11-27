@@ -201,11 +201,10 @@ Always included:
 
 When deploying a project:
 1. The tool searches for local `<source>/.env-production`.
-2. On the VPS, if an existing `<destination>/.env` is present, it creates a timestamped backup:
-   `<destination>/.env.bak.YYYYMMDD_HHMMSS`.
-3. The content is streamed to a temporary file (`.env.tmp.<uuid>`).
-4. Permissions are strictly set: `chmod 0600 .env.tmp.<uuid>`.
-5. The temporary file is atomically moved (`mv -f`) to `.env`.
+2. For each configured `env_targets` path (default: `[".env"]`), it ensures the remote parent directory exists and, if `backup_env: true` and the target already exists, creates a timestamped backup (`<target>.bak.YYYYMMDD_HHMMSS`).
+3. The content is streamed to a temporary file (`<target>.tmp.<uuid>`).
+4. Permissions are strictly set: `chmod 0600 <target>.tmp.<uuid>`.
+5. The temporary file is atomically moved (`mv -f`) to `<destination>/<target>`.
 6. File contents are masked from console outputs and logs.
 
 ---

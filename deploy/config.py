@@ -98,9 +98,28 @@ class ProjectConfig(BaseModel):
     source: str
     destination: str
     production_env: Optional[str] = ".env-production"
+    env_targets: List[str] = Field(default_factory=lambda: [".env"])
     backup_env: bool = True
     exclusions: List[str] = Field(default_factory=list)
     inclusions: List[str] = Field(default_factory=list)
+
+    @field_validator("env_targets")
+    @classmethod
+    def validate_env_targets(cls, targets: List[str]) -> List[str]:
+        if not targets:
+            raise ValueError("'env_targets' must contain at least one relative path.")
+        cleaned: List[str] = []
+        for t in targets:
+            norm = t.strip().replace("\\", "/")
+            if not norm or norm.startswith("/") or ".." in Path(norm).parts:
+                raise ValueError(f"Invalid env_target path '{t}': must be a safe relative path.")
+            while norm.startswith("./"):
+                norm = norm[2:]
+            if not norm:
+                raise ValueError(f"Invalid env_target path '{t}': must be a safe relative path.")
+            if norm not in cleaned:
+                cleaned.append(norm)
+        return cleaned
 
     @field_validator("name")
     @classmethod
