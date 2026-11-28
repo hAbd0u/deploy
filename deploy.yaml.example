@@ -42,10 +42,6 @@ projects:
     source: "C:/projects/my workspace/api-service"
     destination: "/opt/apps/api-service"
     production_env: ".env-production"
-    # Optional relative target paths for .env installation (defaults to [".env"])
-    # env_targets:
-    #   - ".env"
-    #   - "frontend/.env"
     backup_env: true
     exclusions:
       - "graphify-out/"

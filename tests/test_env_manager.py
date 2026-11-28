@@ -80,7 +80,7 @@ def test_deploy_env_file_multiple_targets(tmp_path, monkeypatch):
     project = ProjectConfig(
         name="web-app",
         source=str(tmp_path),
-        destination="/data/apps/web-app",
+        destination="/opt/apps/web-app",
         production_env=".env-production",
         env_targets=[".env", "frontend/.env"],
         backup_env=True,
@@ -103,6 +103,6 @@ def test_deploy_env_file_multiple_targets(tmp_path, monkeypatch):
 
     assert success is True
     assert ".env, frontend/.env" in msg
-    ssh.ensure_remote_directory.assert_any_call("/data/apps/web-app")
-    ssh.ensure_remote_directory.assert_any_call("/data/apps/web-app/frontend")
+    ssh.ensure_remote_directory.assert_any_call("/opt/apps/web-app")
+    ssh.ensure_remote_directory.assert_any_call("/opt/apps/web-app/frontend")
 

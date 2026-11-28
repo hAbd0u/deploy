@@ -18,8 +18,16 @@ def test_cli_version(runner):
     assert "modular-deploy" in result.output
 
 
-def test_cli_list(runner):
-    result = runner.invoke(cli, ["list"])
+def test_cli_list(runner, tmp_path):
+    cfg = tmp_path / "deploy.yaml"
+    cfg.write_text(
+        "server:\n  host: 127.0.0.1\n  username: deploy\n"
+        "projects:\n"
+        f"  - name: web-app\n    source: {tmp_path.as_posix()}\n    destination: /opt/apps/web-app\n"
+        f"  - name: api-service\n    source: {tmp_path.as_posix()}\n    destination: /opt/apps/api-service\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(cli, ["--config", str(cfg), "list"])
     assert result.exit_code == 0
     assert "Configured Projects" in result.output
     assert "web-app" in result.output
@@ -32,8 +40,15 @@ def test_cli_plan_unknown_project(runner):
     assert "not found in configuration" in result.output
 
 
-def test_cli_status(runner):
-    result = runner.invoke(cli, ["status", "web-app"])
+def test_cli_status(runner, tmp_path):
+    cfg = tmp_path / "deploy.yaml"
+    cfg.write_text(
+        "server:\n  host: 127.0.0.1\n  username: deploy\n"
+        "projects:\n"
+        f"  - name: web-app\n    source: {tmp_path.as_posix()}\n    destination: /opt/apps/web-app\n",
+        encoding="utf-8",
+    )
+    result = runner.invoke(cli, ["--config", str(cfg), "status", "web-app"])
     assert result.exit_code == 0
     assert "Deployment Status for 'web-app'" in result.output
 
